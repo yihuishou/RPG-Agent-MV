@@ -41,6 +41,7 @@ test("listProvidersForSettings uses registry after sync and overlays product see
       protocol: "openai-compatible",
       baseUrl: "https://example.test/v1",
       credentialValue: "sk-keep",
+      contextWindow: 32768,
       models: [{ id: "custom-model", label: "Custom" }],
     });
     await providerRegistry.upsertProvider(tmpRoot, "legacy-empty", {
@@ -59,6 +60,32 @@ test("listProvidersForSettings uses registry after sync and overlays product see
     assert.equal(providers.find((provider) => provider.id === "agentplan")?.disableModelFetch, true);
     assert.equal(providers.find((provider) => provider.id === "openai")?.source, "opencode");
     assert.equal(providers.find((provider) => provider.id === "my-custom")?.credentialPresent, true);
+    assert.equal(providers.find((provider) => provider.id === "my-custom")?.contextWindow, 32768);
+  } finally {
+    closeDatabase();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("provider contextWindow keeps saved value when omitted and clears when null", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rmmv-provider-context-window-"));
+  try {
+    await bootstrapDatabase(tmpRoot, { importLegacyJson: false });
+    const basePatch = {
+      label: "Local",
+      protocol: "openai-compatible",
+      baseUrl: "http://127.0.0.1:8080/v1",
+      credentialValue: "",
+      models: [{ id: "local-model", label: "Local Model" }],
+    };
+    await providerRegistry.upsertProvider(tmpRoot, "llama-cpp", { ...basePatch, contextWindow: 65536 });
+    assert.equal((await providerRegistry.getProvider(tmpRoot, "llama-cpp"))?.contextWindow, 65536);
+
+    await providerRegistry.upsertProvider(tmpRoot, "llama-cpp", { label: "Local Renamed" });
+    assert.equal((await providerRegistry.getProvider(tmpRoot, "llama-cpp"))?.contextWindow, 65536);
+
+    await providerRegistry.upsertProvider(tmpRoot, "llama-cpp", { contextWindow: null });
+    assert.equal((await providerRegistry.getProvider(tmpRoot, "llama-cpp"))?.contextWindow, undefined);
   } finally {
     closeDatabase();
     fs.rmSync(tmpRoot, { recursive: true, force: true });

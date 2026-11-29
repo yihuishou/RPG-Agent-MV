@@ -154,6 +154,11 @@ function buildModelConfig(
     ? normalizeModelLimit(model.limit)
     : undefined;
   if (limit) config.limit = limit;
+  // User-filled provider-level window wins over catalog/seed metadata for every model.
+  const contextWindow = positiveInteger(provider.contextWindow);
+  if (contextWindow) {
+    config.limit = { ...(limit || {}), context: contextWindow };
+  }
   const inputModalities = model && typeof model === 'object' && 'inputModalities' in model
     && Array.isArray(model.inputModalities)
     ? model.inputModalities.map(String)

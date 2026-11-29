@@ -263,3 +263,44 @@ test("opencode config carries model context limits from provider metadata", () =
     output: 131072,
   });
 });
+
+test("user-filled provider context window overrides model metadata", () => {
+  const providerRecord = provider("openai-compatible", "https://example.invalid");
+  providerRecord.contextWindow = 32768;
+  providerRecord.models = [
+    {
+      id: "local-model",
+      label: "Local Model",
+      limit: { context: 262144, output: 8192 },
+    },
+  ];
+  const config = buildOpencodeRuntimeConfig({
+    workflowRoot: WORKFLOW_ROOT,
+    providerId: "llama-cpp",
+    modelId: "local-model",
+    provider: providerRecord,
+  });
+
+  const providerConfig = (config.provider as Record<string, Record<string, unknown>>)["llama-cpp"];
+  const models = providerConfig.models as Record<string, Record<string, unknown>>;
+  assert.deepEqual(models["local-model"].limit, {
+    context: 32768,
+    output: 8192,
+  });
+});
+
+test("user-filled provider context window applies when model has no limit", () => {
+  const providerRecord = provider("openai-compatible", "https://example.invalid");
+  providerRecord.contextWindow = 65536;
+  providerRecord.models = [{ id: "local-model", label: "Local Model" }];
+  const config = buildOpencodeRuntimeConfig({
+    workflowRoot: WORKFLOW_ROOT,
+    providerId: "llama-cpp",
+    modelId: "local-model",
+    provider: providerRecord,
+  });
+
+  const providerConfig = (config.provider as Record<string, Record<string, unknown>>)["llama-cpp"];
+  const models = providerConfig.models as Record<string, Record<string, unknown>>;
+  assert.deepEqual(models["local-model"].limit, { context: 65536 });
+});

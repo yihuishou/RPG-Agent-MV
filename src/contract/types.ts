@@ -2009,6 +2009,8 @@ export interface ProviderSummary {
   credentialPresent?: boolean;
   credentialMask?: string;
   models?: ProviderModelSummary[];
+  /** Optional user override for the model context window (tokens), per provider. */
+  contextWindow?: number;
   hiddenModelIds?: string[];
   supportedEngines?: AgentExecutionEngineId[];
   presetKind?: 'official' | 'kimi-plan' | 'custom' | 'opencode' | string;
@@ -2026,6 +2028,7 @@ export interface ProviderModelSummary {
   id: string;
   label: string;
   inputModalities?: ModelInputModality[];
+  limit?: { context?: number; output?: number };
 }
 
 export interface EngineProviderBinding {

@@ -92,6 +92,7 @@ function fromRegistry(
       label: model.label || model.id,
       ...(model.inputModalities ? { inputModalities: [...model.inputModalities] } : {}),
     })),
+    contextWindow: provider.contextWindow,
     hiddenModelIds: provider.hiddenModelIds || [],
     supportedEngines: (provider.supportedEngines as AgentExecutionEngine[] | undefined)
       || supportedEnginesFor(provider),

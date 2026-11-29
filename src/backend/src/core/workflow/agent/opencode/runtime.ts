@@ -1511,12 +1511,34 @@ function positiveInteger(value: unknown): number | null {
   return Math.trunc(parsed);
 }
 
+/**
+ * Read an explicitly configured model limit from the opencode config we generated.
+ * It takes precedence over opencode's provider.list metadata: custom/local models
+ * often expose no limit there, and opencode server reuse can serve stale metadata.
+ */
+export function resolveConfiguredModelLimit(
+  input: OpencodeSessionActionInput,
+  providerId = input.providerId.trim(),
+  modelId = input.modelId.trim(),
+): OpencodeModelLimit | null {
+  const providers = asRecord(asRecord(input.config).provider);
+  const provider = asRecord(providers[providerId]);
+  const model = asRecord(asRecord(provider.models)[modelId]);
+  const limit = asRecord(model.limit);
+  const context = positiveInteger(limit.context);
+  if (!context) return null;
+  return { context, output: positiveInteger(limit.output) ?? undefined };
+}
+
 export async function fetchOpencodeModelLimit(input: OpencodeSessionActionInput): Promise<OpencodeModelLimit> {
   const providerId = input.providerId.trim();
   const modelId = input.modelId.trim();
   if (!providerId || !modelId) {
     throw new Error("opencode provider or model is missing");
   }
+
+  const configured = resolveConfiguredModelLimit(input, providerId, modelId);
+  if (configured) return configured;
 
   const server = await ensureServer(buildOpencodeServerBootstrapInput(input), { reuse: true });
   const client = createOpencodeClient({ baseUrl: server.url, directory: input.cwd });

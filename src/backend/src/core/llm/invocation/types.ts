@@ -52,6 +52,7 @@ export interface CompatibleProviderSummary {
   defaultModel: string;
   credentialPresent: boolean;
   models: Array<{ id: string; label: string; inputModalities?: string[] }>;
+  contextWindow?: number;
   hiddenModelIds: string[];
   supportedEngines?: AgentExecutionEngine[];
   presetKind?: string;

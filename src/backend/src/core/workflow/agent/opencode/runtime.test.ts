@@ -9,6 +9,7 @@ import {
   isOpencodeRootTurnTerminalActivity,
   isOpencodeSessionIdleSnapshot,
   normalizeOpencodeEvent,
+  resolveConfiguredModelLimit,
   rmmvMcpStatusBlocker,
   shouldBlockEmptyOpencodePass,
   shouldBlockUnexpectedOpencodeStreamEnd,
@@ -813,4 +814,43 @@ test("RMMV MCP health gate blocks failed tool groups before the model runs", () 
     String(rmmvMcpStatusBlocker({}, "en-US")),
     /RMMV tool group failed to start.*status missing/,
   );
+});
+
+test("resolveConfiguredModelLimit reads the configured model limit without contacting opencode", () => {
+  const input = {
+    workflowRoot: "/tmp/workflow",
+    cwd: "/tmp/project",
+    opencodeSessionId: "sess-1",
+    providerId: "llama-cpp",
+    modelId: "local-model",
+    config: {
+      provider: {
+        "llama-cpp": {
+          models: {
+            "local-model": { limit: { context: 32768, output: 4096 } },
+          },
+        },
+      },
+    },
+  };
+  assert.deepEqual(resolveConfiguredModelLimit(input), { context: 32768, output: 4096 });
+});
+
+test("resolveConfiguredModelLimit ignores missing or invalid limits", () => {
+  const base = {
+    workflowRoot: "/tmp/workflow",
+    cwd: "/tmp/project",
+    opencodeSessionId: "sess-1",
+    providerId: "llama-cpp",
+    modelId: "local-model",
+  };
+  assert.equal(resolveConfiguredModelLimit({ ...base }), null);
+  assert.equal(resolveConfiguredModelLimit({
+    ...base,
+    config: { provider: { "llama-cpp": { models: { "local-model": { limit: { context: 0 } } } } } },
+  }), null);
+  assert.equal(resolveConfiguredModelLimit({
+    ...base,
+    config: { provider: { "other": { models: { "local-model": { limit: { context: 32768 } } } } } },
+  }), null);
 });

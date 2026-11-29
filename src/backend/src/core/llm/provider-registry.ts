@@ -24,6 +24,8 @@ interface ProviderRecord {
   modelsUrl?: string;
   credentialValue: string;
   models: ModelEntry[];
+  /** User-provided context window override (tokens), applied to every model of this provider. */
+  contextWindow?: number;
   hiddenModelIds?: string[];
   supportedEngines?: string[];
   presetKind?: string;
@@ -45,6 +47,7 @@ interface SerializedProvider {
   baseUrl: string;
   modelsUrl?: string;
   models: ModelEntry[];
+  contextWindow?: number;
   hiddenModelIds: string[];
   supportedEngines?: string[];
   presetKind?: string;
@@ -61,6 +64,7 @@ interface ProviderPatch {
   modelsUrl?: string;
   credentialValue?: string;
   models?: unknown[];
+  contextWindow?: unknown;
   hiddenModelIds?: unknown[];
   supportedEngines?: string[];
   presetKind?: string;
@@ -113,6 +117,10 @@ function upsertProvider(workflowRoot: string, id: string, patch: ProviderPatch):
       ? normalizeApiKey(String(patch.credentialValue))
       : pickString(previous.credentialValue, ""),
     models: Array.isArray(patch.models) ? normalizeModels(patch.models) : (previous.models || []),
+    // null/empty clears the optional override; omitting the key keeps the saved value.
+    contextWindow: patch.contextWindow !== undefined
+      ? positiveInteger(patch.contextWindow)
+      : positiveInteger(previous.contextWindow),
     hiddenModelIds: Array.isArray(patch.hiddenModelIds)
       ? normalizeHiddenModelIds(patch.hiddenModelIds)
       : (previous.hiddenModelIds || []),
@@ -159,6 +167,7 @@ function serializeModelEntries(models: ModelEntry[] | undefined): ModelEntry[] {
 
 function serializeProvider(id: string, provider: ProviderRecord): SerializedProvider {
   const credentialValue = provider.credentialValue || "";
+  const contextWindow = positiveInteger(provider.contextWindow);
   return {
     id,
     label: provider.label || id,
@@ -166,6 +175,7 @@ function serializeProvider(id: string, provider: ProviderRecord): SerializedProv
     baseUrl: provider.baseUrl || "",
     modelsUrl: provider.modelsUrl || undefined,
     models: serializeModelEntries(provider.models),
+    ...(contextWindow ? { contextWindow } : {}),
     hiddenModelIds: normalizeHiddenModelIds(provider.hiddenModelIds || []),
     supportedEngines: provider.supportedEngines,
     presetKind: provider.presetKind,

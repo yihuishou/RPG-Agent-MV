@@ -53,6 +53,17 @@
         />
       </el-form-item>
 
+      <el-form-item :label="t('provider.contextWindow')" prop="contextWindowText">
+        <el-input
+          v-model="form.contextWindowText"
+          inputmode="numeric"
+          :placeholder="t('provider.contextWindowPlaceholder')"
+        />
+        <div class="form-hint">
+          {{ t('provider.contextWindowHint') }}
+        </div>
+      </el-form-item>
+
       <el-form-item :label="t('provider.modelsLabel')" prop="modelsText">
         <div class="models-header">
           <span>Model IDs</span>
@@ -165,6 +176,7 @@ const form = reactive({
   baseUrl: '',
   credentialValue: '',
   defaultModel: '',
+  contextWindowText: '',
   modelsText: '',
   agentRuntimeEnvVar: 'ANTHROPIC_API_KEY'
 })
@@ -180,6 +192,16 @@ const rules = computed<FormRules>(() => ({
   baseUrl: [
     { required: true, message: t('provider.urlRequired'), trigger: 'blur' },
     { type: 'url', message: t('provider.urlInvalid'), trigger: 'blur' }
+  ],
+  contextWindowText: [
+    {
+      validator: (_rule, value: string) => {
+        const text = String(value ?? '').trim()
+        return !text || /^[1-9]\d*$/.test(text)
+      },
+      message: t('provider.contextWindowInvalid'),
+      trigger: 'blur'
+    }
   ]
 }))
 
@@ -189,6 +211,9 @@ watch(() => props.provider, (provider) => {
     form.displayName = provider.displayName || ''
     form.baseUrl = provider.baseUrl || ''
     form.defaultModel = provider.defaultModel || ''
+    form.contextWindowText = typeof provider.contextWindow === 'number' && provider.contextWindow > 0
+      ? String(provider.contextWindow)
+      : ''
     form.modelsText = (provider.models || []).map(m => typeof m === 'string' ? m : m.id).join('\n')
     form.agentRuntimeEnvVar = provider.opencodeAuth?.envVar || 'ANTHROPIC_API_KEY'
   } else {
@@ -196,6 +221,7 @@ watch(() => props.provider, (provider) => {
     form.displayName = ''
     form.baseUrl = ''
     form.defaultModel = ''
+    form.contextWindowText = ''
     form.modelsText = ''
     form.agentRuntimeEnvVar = 'ANTHROPIC_API_KEY'
   }
@@ -232,16 +258,32 @@ async function handleSave() {
         props.provider?.protocol,
       )
       const isAnthropic = protocol === 'anthropic'
+      const contextWindowText = form.contextWindowText.trim()
+      const existingModels = new Map(
+        (props.provider?.models || [])
+          .filter(m => typeof m !== 'string')
+          .map(m => [m.id, m])
+      )
       const payload: any = {
         label: form.displayName,
         protocol,
         baseUrl: form.baseUrl,
         defaultModel: form.defaultModel,
+        // null clears the optional override when the field is emptied.
+        contextWindow: contextWindowText ? Number(contextWindowText) : null,
         models: form.modelsText
           .split(/\r?\n/)
           .map(line => line.trim())
           .filter(Boolean)
-          .map(id => ({ id, label: id })),
+          .map(id => {
+            const existing = existingModels.get(id)
+            return {
+              id,
+              label: existing?.label || id,
+              ...(existing?.inputModalities ? { inputModalities: [...existing.inputModalities] } : {}),
+              ...(existing?.limit ? { limit: { ...existing.limit } } : {}),
+            }
+          }),
         opencodeAuth: {
           enabled: true,
           // openai-compatible providers ignore this var; opencode receives OPENAI_API_KEY.

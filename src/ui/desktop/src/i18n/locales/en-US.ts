@@ -548,7 +548,7 @@ const enUS = {
     'slash.tokens.overlay.used': '{{used}} / {{total}} tokens',
     'slash.compact.description': 'Compact the current conversation context',
     'slash.plotroute.description': 'Modify content from a plot route guidance (append the route)',
-    'slash.noActiveSession': 'No active conversation session is available.',
+    'slash.noActiveSession': 'No active conversation session is available.\nSend a message to start a new conversation, or open an existing one from the sidebar.',
     'conversation.new': 'New conversation',
     'conversation.loading': 'Loading...',
     'conversation.empty': 'No conversation history',

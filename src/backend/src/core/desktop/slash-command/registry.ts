@@ -5,10 +5,6 @@ export const SLASH_COMMANDS: SlashCommandListItem[] = [
   { name: "compact", descriptionKey: "slash.compact.description" },
   { name: "help", descriptionKey: "slash.help.description" },
   { name: "plot-route", descriptionKey: "slash.plotroute.description" },
-];
-
-/** Still executable when typed manually; not listed in autocomplete. */
-const HIDDEN_SLASH_COMMANDS: SlashCommandListItem[] = [
   { name: "tokens", descriptionKey: "slash.tokens.description" },
 ];
 
@@ -18,9 +14,5 @@ export function listSlashCommands(): SlashCommandListItem[] {
 
 export function getSlashCommand(name: string): SlashCommandListItem | null {
   const normalized = name.trim().toLowerCase();
-  return (
-    SLASH_COMMANDS.find((command) => command.name === normalized)
-    ?? HIDDEN_SLASH_COMMANDS.find((command) => command.name === normalized)
-    ?? null
-  );
+  return SLASH_COMMANDS.find((command) => command.name === normalized) ?? null;
 }

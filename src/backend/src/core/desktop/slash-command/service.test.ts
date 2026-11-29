@@ -59,9 +59,10 @@ test("help returns composer hint with command names", async () => {
   const result = await service.execute({ sessionId: "sess-1", command: "help" });
   assert.equal(result.ok, true);
   assert.equal(result.display, "composer_hint");
-  assert.doesNotMatch(result.message, /\/tokens/);
+  assert.match(result.message, /\/tokens/);
   assert.match(result.message, /\/compact/);
   assert.match(result.message, /\/help/);
+  assert.match(result.message, /\/plot-route/);
 });
 
 test("unknown command returns composer hint error", async () => {

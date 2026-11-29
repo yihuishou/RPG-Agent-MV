@@ -236,7 +236,6 @@ export class AgentSessionRuntime {
   private readonly deps: RuntimeDependencies;
   private sessions = new Map<string, AgentSession>();
   private subscribers = new Map<string, Map<string, SessionSubscriber>>();
-  private secrets: string[] = [];
   private askGateway!: AgentAskGateway;
   private readonly buildDispatch: typeof buildAgentDispatch;
   private readonly startDispatch: typeof startAgentDispatchProcess;
@@ -288,7 +287,6 @@ export class AgentSessionRuntime {
 
   async initialize(): Promise<void> {
     this.askGateway = this.deps.askGateway || createDisabledAskGateway();
-    await this.refreshSecrets();
     this.sessions = this.loadPersistedSessions();
     this.failRestoredWorkflowProposals();
     for (const session of this.sessions.values()) {
@@ -1030,7 +1028,6 @@ export class AgentSessionRuntime {
     const executionEngine = this.resolveExecutionEngine(input);
     const sessionBinding = this.resolveInputSessionBinding(input);
     await this.activateForSession(this.workflowRoot, executionEngine, sessionBinding);
-    await this.refreshSecrets();
     if (controller.signal.aborted || session.status === "stopped") return;
 
     const conversationHistory = this.resolveConversationHistory(
@@ -1445,8 +1442,7 @@ export class AgentSessionRuntime {
     });
   }
 
-  private push(session: AgentSession, rawEvent: AgentRuntimeEvent): void {
-    const event = this.redact(rawEvent) as AgentRuntimeEvent;
+  private push(session: AgentSession, event: AgentRuntimeEvent): void {
     event.sequence = ++session.seq;
     session.events.push(event);
     if (session.events.length > MAX_EVENTS) session.events.splice(0, session.events.length - MAX_EVENTS);
@@ -1732,28 +1728,6 @@ export class AgentSessionRuntime {
     );
   }
 
-  private async refreshSecrets(): Promise<void> {
-    try {
-      const document = await providerRegistry.loadDocument(this.workflowRoot);
-      this.secrets = Object.values(document.providers || {})
-        .map((provider) => provider.credentialValue)
-        .filter((value): value is string => Boolean(value));
-    } catch {
-      this.secrets = [];
-    }
-  }
-
-  private redact(value: unknown, key = ""): unknown {
-    if (shouldRedactKey(key, value)) return "[REDACTED]";
-    if (typeof value === "string") {
-      return this.secrets.reduce((text, secret) => secret ? text.split(secret).join("[REDACTED]") : text, value);
-    }
-    if (Array.isArray(value)) return value.map((item) => this.redact(item));
-    if (value && typeof value === "object") {
-      return Object.fromEntries(Object.entries(value).map(([entryKey, entryValue]) => [entryKey, this.redact(entryValue, entryKey)]));
-    }
-    return value;
-  }
 }
 
 function finiteNumber(value: unknown): number {
@@ -1765,16 +1739,6 @@ function capPromptBlock(value: string, maxChars: number): string {
   const text = String(value || "").trim();
   if (text.length <= maxChars) return text;
   return `${text.slice(0, Math.max(0, maxChars - 24)).trimEnd()}\n[truncated]`;
-}
-
-function isTokenCountKey(key: string): boolean {
-  return /^(input|output|reasoning|cacheRead|cacheWrite|total)Tokens$/i.test(key);
-}
-
-function shouldRedactKey(key: string, value: unknown): boolean {
-  if (!key) return false;
-  if (isTokenCountKey(key) && (typeof value === "number" || typeof value === "string")) return false;
-  return /token|secret|password|credential|api.?key/i.test(key);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

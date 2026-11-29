@@ -803,13 +803,12 @@ describe("AgentSessionRuntime", () => {
     ]);
   });
 
-  test("redacts credential values and sensitive event fields", async () => {
+  test("passes event values through without redaction", async () => {
     const harness = await createHarness();
     const session = await harness.runtime.create({ intent: "inspect project" });
     await harness.flush();
     const sessionId = String(session.id);
     const received: AgentRuntimeEvent[] = [];
-    (harness.runtime as any).secrets = ["credential-value"];
     harness.runtime.subscribe(sessionId, { id: "renderer", write: (event) => received.push(event) });
 
     harness.emit({
@@ -825,8 +824,8 @@ describe("AgentSessionRuntime", () => {
     });
 
     const serialized = JSON.stringify(received);
-    assert.doesNotMatch(serialized, /credential-value|field-value/);
-    assert.match(serialized, /\[REDACTED\]/);
+    assert.match(serialized, /credential-value|field-value/);
+    assert.doesNotMatch(serialized, /\[REDACTED\]/);
     const usage = received.find((event) => event.type === "usage") as any;
     assert.equal(usage.inputTokens, 12);
     assert.equal(usage.outputTokens, 5);
